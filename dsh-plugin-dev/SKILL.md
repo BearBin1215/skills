@@ -1,36 +1,33 @@
 ---
 name: dsh-plugin-dev
-description: 在 DeepSeek Harness（DSH）外部开发、调试或验证插件时使用。定位同版官方 dsh-doc，用临时 Web profile 预览源码目录或 .tgz 安装包，排查重载问题，按需应用到指定 profile。在 DSH 内开发时直接使用官方 dsh-doc，无需调用本技能。
+description: 在 DeepSeek Harness（DSH）之外开发、调试或验证 DSH 插件时使用，涵盖同版文档定位、隔离预览、重载、安装包和会话验证。在 DSH 内开发时直接使用官方 dsh-doc。
 ---
 
-# 在外部工具中开发 DSH 插件
+# 在外部环境开发 DSH 插件
 
-本技能适用于在非 DSH 创造模式中开发适用于 DSH 的插件。基于官方 `dsh-doc` 补充外部开发所需说明，不重复其中内容。
+沿用项目的构建和测试流程。咨询和审查保持只读。仅在用户明确要求时操作日常 profile 或对外发布。
 
-外部工具通常无法调用 DSH 会话内的 `plugin_manager`。默认通过目标版本的 CLI 在临时 Web profile 中验证插件。咨询和审查保持只读，仅在用户明确要求时操作日常 profile 或对外发布。
+## 定位同版 dsh-doc
 
-## 开发与验证
+从目标应用或项目预览脚本定位启动器，用该启动器执行 `dsh --version`，保留预发布后缀。Desktop 内置启动器位于安装目录的 `resources/runtime/cli/bin/dsh`，Windows 下为 `dsh.cmd`。开发依赖和本地源码的当前分支可能与运行版本不同。
 
-涉及 DSH 行为时，先[定位目标版本的官方 dsh-doc](references/preparation.md)，按其索引查阅接口和规范。新建插件时将所需模板复制到工作区，修改已有插件时沿用项目的构建和检查流程。
-
-| 任务 | 验证方式 |
-| --- | --- |
-| 仅改测试、注释或开发文档 | 运行相关项目检查，可跳过 DSH 预览 |
-| 检查安装和配置组合 | 用 `--check` 核对包名、版本、安装来源和配置层 |
-| 调试功能、界面或文案 | 以插件目录启动预览，在实际入口验证改动。继续开发时[重载插件](references/preview.md#重载与排查) |
-| 验证交付包 | 以最终 `.tgz` 启动预览，核对版本、资源和关键功能 |
-| 应用到用户指定的环境 | [核对目标 profile 和安装来源](references/preview.md#应用到指定的-profile)，再安装或重载 |
-
-## 启动隔离预览
-
-在本技能目录运行[预览脚本](scripts/preview.mjs)，传入可信的本地插件目录或安装包的绝对路径。
+优先读取目标安装中 `@deepseek-ai/dsh-agent-preset` 的 `skills/dsh-doc/SKILL.md`。若外部工具无法读取 Desktop 的 `app.asar` 等安装资源，可从本地源码按完整标签读取，无需切换分支。
 
 ```sh
-node scripts/preview.mjs "<插件目录或 .tgz 路径>" --cli "<DSH CLI 路径>"
+git -C "<DSH 源码目录>" show "dsh-v<版本>:packages/preset/agent-preset/skills/dsh-doc/SKILL.md"
 ```
 
-默认先检查再启动 Web 服务。仅需检查时追加 `--check`，脚本会在检查后退出。
+本地缺少标签时，按相同路径读取 `https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v<版本>/` 下的文件。按 `dsh-doc` 索引查阅插件接口、模板和验证规范。外部环境缺少 DSH 会话内的工具时，使用同版源码、CLI 和应用界面核实行为。
 
-完整预览时，在本机打开终端输出的登录链接，按需选择临时目录中的 `workspace`。验证结束后关闭预览页，在启动终端按 Enter 并等待清理完成。
+## 按目标选择验证方式
 
-自动化、手动预览和清理见[预览操作与故障排查](references/preview.md)。交付时说明 DSH 版本、验证环境和结果，区分配置检查与运行验证，注明影响结论的未验证项。
+| 目标 | 操作 |
+| --- | --- |
+| 仅改测试、注释或开发文档 | 运行相关项目检查，可跳过 DSH 预览 |
+| 检查安装与配置组合 | 用[临时预览](references/preview.md#临时-web-预览)的 `--check` 核对注册和静态配置 |
+| 反复调试功能或界面 | 优先复用项目的隔离 Web 环境，链接插件目录，构建后[重载并验证](references/preview.md#重载与升级) |
+| 验证工具、随包技能或原生审批 | 在 [DSH 会话](references/session.md)中选择模型夹具或真实模型 |
+| 验收交付包 | 用最终 `.tgz` [全新安装](references/preview.md#临时-web-预览)，通过实际入口检查资源和功能 |
+| 更新指定环境 | [核对目标 profile 和安装来源](references/preview.md#更新指定环境)，再安装或重载 |
+
+交付时说明实际使用的 DSH 版本、验证环境、结果和影响结论的未验证项。
