@@ -25,9 +25,10 @@ git -C "<DSH 源码目录>" show "dsh-v<版本>:packages/preset/agent-preset/ski
 | --- | --- |
 | 仅改测试、注释或开发文档 | 运行相关项目检查，可跳过 DSH 预览 |
 | 检查安装与配置组合 | 用[临时预览](references/preview.md#临时-web-预览)的 `--check` 核对注册和静态配置 |
-| 反复调试功能或界面 | 优先复用项目的隔离 Web 环境，链接插件目录，构建后[重载并验证](references/preview.md#重载与升级) |
+| 调试协议或 Host 逻辑 | 优先复用项目的隔离环境，构建后[重载](references/preview.md#重载与升级)，通过实际 DSH 调用和功能断言验证，按需使用 [SDK 或模型夹具](references/session.md) |
+| 调试界面、交互或文案 | 优先复用项目的隔离 Web 环境，链接插件目录，构建后[重载](references/preview.md#重载与升级)，在实际页面验证 |
 | 验证工具、随包技能或原生审批 | 在 [DSH 会话](references/session.md)中选择模型夹具或真实模型 |
-| 验收交付包 | 用最终 `.tgz` [全新安装](references/preview.md#临时-web-预览)，通过实际入口检查资源和功能 |
-| 更新指定环境 | [核对目标 profile 和安装来源](references/preview.md#更新指定环境)，再安装或重载 |
+| 验收交付包 | 用最终 `.tgz` [全新安装](references/preview.md#临时-web-预览)，按改动范围验证实际调用、资源或界面 |
+| 更新指定环境 | 先检查运行状态、目标 profile 和安装来源，再选择[安装与重载入口](references/preview.md#更新指定环境) |
 
 交付时说明实际使用的 DSH 版本、验证环境、结果和影响结论的未验证项。
