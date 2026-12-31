@@ -1,9 +1,11 @@
 ---
 name: dsh-plugin-dev
-description: 在 DeepSeek Harness（DSH）外部开发、调试或验证插件时使用。定位同版官方 dsh-doc，用临时 Web profile 预览源码目录或 .tgz 安装包，排查重载问题，按需应用到指定 profile。在 DSH 内开发时直接使用官方 dsh-doc。
+description: 在 DeepSeek Harness（DSH）外部开发、调试或验证插件时使用。定位同版官方 dsh-doc，用临时 Web profile 预览源码目录或 .tgz 安装包，排查重载问题，按需应用到指定 profile。在 DSH 内开发时直接使用官方 dsh-doc，无需调用本技能。
 ---
 
 # 在外部工具中开发 DSH 插件
+
+本技能适用于在非 DSH 创造模式中开发适用于 DSH 的插件。基于官方 `dsh-doc` 补充外部开发所需说明，不重复其中内容。
 
 外部工具通常无法调用 DSH 会话内的 `plugin_manager`。默认通过目标版本的 CLI 在临时 Web profile 中验证插件。咨询和审查保持只读，仅在用户明确要求时操作日常 profile 或对外发布。
 
