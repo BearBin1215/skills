@@ -1,11 +1,6 @@
-/**
- * 在临时 Web profile 中预览可信的本地 DSH 插件。需要 Node.js 24 或更高版本。
- * 若 DSH 随附符合版本要求的独立 Node.js，可直接使用。
- * 在应用资源目录的 runtime/primary-runtime/dependencies/node/bin/ 中查找 node
- * （Windows 为 node.exe），并通过 --version 核对版本。
- */
+/** 用 Node.js 24 或更高版本在临时 Web profile 中预览可信的插件目录或本地 .tgz。 */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -15,13 +10,10 @@ const { positionals, values } = parseArgs({
   options: { cli: { type: "string" }, source: { type: "string" }, check: { type: "boolean" }, help: { type: "boolean" } },
 });
 if (values.help || positionals.length !== 1) {
-  console.log("node preview.mjs <bundle-dir> [--cli <dsh-path>] [--source <dsh-checkout>] [--check]");
+  console.log("node preview.mjs <bundle-dir|package.tgz> [--cli <dsh-path>] [--source <dsh-checkout>] [--check]");
+  console.log("--check  Check installation and configuration without starting the Web server.");
   process.exit(values.help ? 0 : 2);
 }
-const plugin = realpathSync(positionals[0]);
-const pkg = JSON.parse(readFileSync(join(plugin, "package.json"), "utf8"));
-if (!pkg.name || !pkg.dsh?.bundle?.patch) throw new Error("Expected package name and dsh.bundle.patch");
-const picker = values.source && realpathSync(join(values.source, "apps/web/tests/pin-browse-picker.overlay.yml"));
 const windows = process.platform === "win32";
 // Windows 启动器需要根据自身所在目录查找配套运行时。
 function locateCli() {
@@ -96,7 +88,47 @@ async function preview(patches) {
   }
 }
 
+function readManifest(directory) {
+  return JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+}
+
+function readBundle(directory) {
+  const pkg = readManifest(directory);
+  if (!pkg.name || !pkg.dsh?.bundle?.patch) throw new Error("Expected package name and dsh.bundle.patch");
+  return pkg;
+}
+
+// 由 DSH 安装原始输入。通过新增的直接依赖定位实际安装的包，无需解压或猜测文件名。
+function installBundle(plugin) {
+  const profileDir = join(home, "profiles", "web");
+  run("web", "--dump-default-config");
+  const before = readManifest(profileDir).dependencies ?? {};
+  run("plugin", "--profile", "web", "add", plugin);
+  const profile = readManifest(profileDir);
+  const added = Object.keys(profile.dependencies ?? {}).filter(name => !Object.hasOwn(before, name));
+  if (added.length !== 1) throw new Error("Expected one new profile dependency");
+  const [name] = added;
+  const pkg = readBundle(join(profileDir, "node_modules", name));
+  if (pkg.name !== name || !profile.dsh.profile.bundles.includes(name)) {
+    throw new Error("Bundle not registered: " + name);
+  }
+  console.log("Registered:", name, pkg.version ?? "", "· Source:", profile.dependencies[name]);
+  return name;
+}
+
+let source;
 try {
+  const plugin = realpathSync(positionals[0]);
+  const input = statSync(plugin);
+  if (input.isDirectory()) {
+    readBundle(plugin);
+    source = join(plugin, "package.json");
+  } else if (input.isFile() && /[.]tgz$/i.test(plugin)) {
+    source = plugin;
+  } else {
+    throw new Error("Expected a local bundle directory or .tgz file");
+  }
+  const picker = values.source && realpathSync(join(values.source, "apps/web/tests/pin-browse-picker.overlay.yml"));
   console.log("Temporary directory:", dir);
   console.log("DSH:", run("--version"));
   mkdirSync(join(dir, "Documents"));
@@ -109,12 +141,12 @@ try {
   ];
   writeFileSync(join(dir, "local.yml"), JSON.stringify(overlay));
   const patches = [...(picker ? ["--patch", picker] : []), "--patch", "./local.yml"];
-  run("web", "--dump-default-config");
-  run("plugin", "--profile", "web", "add", plugin);
+  const name = installBundle(plugin);
   const config = run("web", ...patches, "--dump-config");
-  const profile = JSON.parse(readFileSync(join(home, "profiles/web/package.json"), "utf8"));
-  if (!profile.dsh.profile.bundles.includes(pkg.name)) throw new Error("Missing bundle: " + pkg.name);
-  console.log("Registered:", pkg.name, "· Config layer:", config.includes("# == " + pkg.name) ? "found" : "inspect manually");
+  // 仅覆盖既有配置的插件会出现在 patched by 标记中。
+  const found = config.split(/\r?\n/).some(line =>
+    line.startsWith("# == ") && line.slice(5).split(/, (?:patched by )?/).includes(name));
+  console.log("Config layer:", found ? "found" : "inspect manually");
   if (!values.check) await preview(patches);
 } catch (error) {
   console.error(error.message);
@@ -122,5 +154,5 @@ try {
 } finally {
   // 直接删除临时目录中的链接，不能解析链接后再删除，否则会误删插件源码。
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  if (!existsSync(join(plugin, "package.json"))) throw new Error("Source package is missing");
+  if (source && !existsSync(source)) throw new Error("Source package is missing: " + source);
 }

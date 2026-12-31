@@ -1,41 +1,29 @@
-# 开发准备
+# 开发前准备
 
-开发前阅读与目标 DSH 版本一致的官方 `dsh-doc` 技能。可通过本地文件读取工具、Git 或浏览器查阅，无需另行安装技能或运行专用脚本。
+获取并加载 `dsh-doc` 技能。
 
-## 确认目标版本
+## 确认运行版本
 
-使用负责加载插件的 DSH 命令行工具（CLI）执行 `dsh --version`。若系统中同时安装了 Desktop 版和 npm 版，应核对实际执行的 CLI 路径。若 `PATH` 中未包含该命令，可在 Desktop 安装目录中查找 `resources/runtime/cli/bin/dsh`（Windows 下的文件名为 `dsh.cmd`），也可通过应用的版本信息确认目标版本。
+用将要加载插件的 CLI 执行 `dsh --version`，保留完整预发布后缀。Desktop 与 npm 版并存时，核对可执行文件路径。
 
-版本号保留完整后缀。例如 `0.4.0-rc.1` 对应官方仓库的 `dsh-v0.4.0-rc.1` 标签。执行下列命令或访问原文时，将 `<版本>` 替换为完整版本号。
+- 验证 Desktop 插件时，用 `--cli` 指向安装目录中的 `resources/runtime/cli/bin/dsh`，Windows 下为 `dsh.cmd`。
+- 使用 npm 版时，按 `@deepseek-ai/dsh` 的 `engines.node` 选择 Node.js 版本，并确认 `PATH` 中有 `pnpm`。
 
-## 获取官方技能
+## 定位同版 dsh-doc
 
-优先读取本机安装包中的文件。若无法直接读取，可依次查阅本地源码仓库和 GitHub 上的对应版本标签。
+已有与目标版本匹配的技能目录时，直接读取其中的 `SKILL.md`。否则按以下顺序查找，找到后即可停止。
 
-### 本机安装包
+1. 在目标 CLI 使用的 `@deepseek-ai/dsh-agent-preset` **安装包**中读取 `skills/dsh-doc/SKILL.md`。若外部工具无法直接读取 Desktop 的 `app.asar`，可改查同版源码，无需解包或改动安装目录。
+2. 已有**本地源码**时，按完整标签读取文件，无需切换分支。例如 `0.4.0-rc.1` 对应 `dsh-v0.4.0-rc.1`。
 
-定位目标 CLI 使用的 `@deepseek-ai/dsh-agent-preset` 包。确认该包 `version` 与目标 DSH 的完整版本号一致后，读取包内的 `skills/dsh-doc/SKILL.md`。
+   ```sh
+   git -C "<DSH 源码目录>" show "dsh-v<版本>:packages/preset/agent-preset/skills/dsh-doc/SKILL.md"
+   ```
 
-Desktop 版可能将该包保存在 `app.asar` 归档中。若现有工具无法读取归档，可直接查阅对应版本的源码，无需解包应用。
+3. 本地缺少对应标签时，从**官方仓库**读取同一标签的原文。
 
-### 本地源码仓库
+   ```text
+   https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v<版本>/packages/preset/agent-preset/skills/dsh-doc/SKILL.md
+   ```
 
-如果用户提供了克隆到本地的 DSH 源码仓库，直接读取指定标签中的文件：
-
-```sh
-git -C "<DSH 源码目录>" show "dsh-v<版本>:packages/preset/agent-preset/skills/dsh-doc/SKILL.md"
-```
-
-### GitHub
-
-若本地缺少源码仓库或对应标签，可在 GitHub 的 `deepseek-ai/deepseek-harness` 仓库中选择目标版本的标签，或通过以下地址访问原文。
-
-```text
-https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v<版本>/packages/preset/agent-preset/skills/dsh-doc/SKILL.md
-```
-
-## 查阅参考资料与模板
-
-根据 `SKILL.md` 中的索引查阅插件开发指南及当前任务所需的资料和模板。索引中的相对路径均以该版本的 `dsh-doc/` 目录为基准。通过 Git 或 GitHub 读取时，将命令或地址末尾的 `SKILL.md` 替换为索引中的相对路径。
-
-若目录结构发生变化，应在同一标签下查找 `dsh-doc/SKILL.md`。若仍无法获取，应注明目标版本及尚未核实的接口，避免将默认分支或其他版本的说明作为开发依据。
+按官方索引选择相关资料，路径以该版本的 `dsh-doc/` 目录为基准。外部工具缺少 `cordis_inspect` 时，可对照同版源码并在预览中验证。无法确定版本或接口时，注明未核实的部分。

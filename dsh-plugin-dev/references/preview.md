@@ -1,53 +1,52 @@
-# 隔离预览与故障排查
+# 预览操作与故障排查
 
-## 选择运行环境
+## 运行预览脚本
 
-按照[开发准备](preparation.md)确定目标版本后，使用对应的 CLi 执行 `dsh plugin --help` 核对可用命令。优先使用 Desktop 内置的 CLi。若单独安装 npm 版，应根据 `@deepseek-ai/dsh` 的 `engines.node` 字段选择 Node.js 版本，并确认可通过 `PATH` 调用 `pnpm`。
+按[开发准备](preparation.md)选定 CLI，再[启动隔离预览](../SKILL.md#启动隔离预览)。省略 `--cli` 时使用 `PATH` 中的 `dsh`。脚本只用 Node.js 24 或更高版本的内置模块。可在 Desktop 的 `resources/runtime/primary-runtime/dependencies/node/bin/` 下查找 Node.js。没有合适的版本时，用内置 CLI [手动预览](#手动预览)。
 
-预览脚本使用 Node.js 24 或更高版本的内置模块，无需安装第三方依赖。可使用 DSH Desktop 随附的内置 Node。若没有符合版本要求的 Node.js，可使用 Desktop 内置的 CLi 进行[手动预览](#手动预览)。
+脚本为每次预览单独创建 `DSH_HOME`、`DSH_AGENTS_HOME` 和工作区。需要外部服务时使用测试配置和测试凭据。以下预览流程在 Windows 上使用 DSH Desktop `0.4.0-rc.1` 内置 CLI 验证过，其他版本以对应的命令帮助和运行结果为准。
 
-以下流程已在 Windows 上使用 Desktop 内置的 DSH `0.4.0-rc.1` CLi 验证。使用其他版本时，应重新核对命令行参数和配置项。
+### 核对结果
 
-## 使用脚本预览
+`--check` 通过仅说明插件已注册且配置可组合。核对 `Registered` 中的包名、版本和来源。`Config layer: found` 表示配置中有该包新增或修改的条目。若显示 `inspect manually`，按[手动预览](#手动预览)检查 `--dump-config` 中的来源、覆盖关系和最终值。
 
-按照[开发与预览](../SKILL.md#开发与预览)中的命令运行[预览脚本](../scripts/preview.mjs)。若省略 `--cli`，脚本将从 `PATH` 中查找 `dsh`。每次运行均使用独立的 `DSH_HOME` 和 `DSH_AGENTS_HOME`，创建空的启动目录和工作区，仅继承指定的环境变量。若插件依赖外部服务，应在临时 profile 中按需配置相应服务。运行前应审查插件源码及其依赖，仅加载可信代码。
+完整预览时，在「插件」页面确认运行状态，再通过实际入口验证。会话界面可分别检查空白会话和已有会话。涉及概述、图标或本地化时，用最终安装包核对目标语言下的显示效果。
 
-### 检查安装与配置
+### 浏览器自动化
 
-指定 `--check` 时，脚本安装本地组合包并执行 `--dump-config`，随后退出。退出码为 0 表示组合包已注册且配置组合成功。插件的实际运行效果仍需在预览环境中验证。
+1. 若需在网页内选择目录，追加 `--source "<同版 DSH 源码根目录>"` 加载 `apps/web/tests/pin-browse-picker.overlay.yml`。
+2. 保持脚本标准输入可写，由父进程提取 `dsh web:` 后的本机登录链接。仅在临时浏览器会话中打开，避免将授权信息写入日志或截图。
+3. 关闭页面后向脚本写入换行符，等待脚本退出并清理临时目录。
 
-若补丁仅覆盖现有配置行，脚本可能输出 `inspect manually`。此时可按[手动预览](#手动预览)中的步骤查看目标配置行的 `patched by` 标记。若补丁未匹配目标行或出现配置警告，应先核对实际生效的配置值。
+## 重载与排查
 
-### 启动与结束预览
+| 安装来源 | 修改后如何验证 |
+| --- | --- |
+| `link:` 本地目录 | 按项目要求重新构建。若改动未自动生效，在「插件」页面停用该插件，等待停止后重新启用。确认新行为生效且没有重复加载。保留链接指向的目录。 |
+| `file:` 本地 `.tgz` | 修改源码不会更新已安装的副本。重新打包，用新包启动一次独立预览。 |
 
-省略 `--check` 时，脚本在 `127.0.0.1` 的随机端口上启动 Web 服务。浏览器自动化测试如需操作目录选择器，可追加 `--source "<同版官方源码根目录>"`。此参数仅用于加载 `apps/web/tests/pin-browse-picker.overlay.yml` 补丁，使目录选择器显示在网页内。
+若仍看到旧内容，先核对当前 profile、安装路径、版本和构建产物。修改依赖、入口或配置后，可用新的临时预览复查安装过程。遇到 `failed` 时先排查加载错误，遇到 `restart-required` 时按提示处理。
 
-登录链接包含授权信息，仅限在本机临时浏览器会话中使用。自动化测试应由父进程提取 `dsh web: ` 后的地址，避免在共享日志或截图中泄露链接。
+## 应用到指定的 profile
 
-预览期间应保持脚本的标准输入可用。关闭测试页面后，在启动脚本的终端按 Enter 键，或向脚本的标准输入写入换行符。等待脚本终止 Web 服务并清理临时目录后再关闭终端。在 Windows 上，脚本会终止本次启动的 CLI 及其子进程。强制关闭终端可能导致进程或临时文件残留。
+仅在用户明确要求时操作。离开临时环境，确认目标为 Web 或 Desktop，核对已安装的包名、版本、来源和启用状态。两者分别管理插件。
 
-## 验证插件功能
+| 场景 | 操作 |
+| --- | --- |
+| 应用正在运行 | 优先使用「插件」页面。已链接的目录按上节重载。首次安装或升级本地包时，在「添加插件」中填入目录或新版 `.tgz` 的绝对路径，按需启用。 |
+| CLI 管理 Web | 执行 `dsh plugin --profile web add "<绝对路径>"`。 |
+| CLI 管理 Desktop | 确认 Desktop 已初始化该 profile 并完全退出应用。用 **Desktop 内置 CLI** 执行 `dsh plugin --profile desktop add "<绝对路径>"`，完成后重新打开应用。 |
 
-完成首次启动引导后，选择本次预览临时目录下的 `workspace` 作为工作区。在「插件」页面确认插件已启用，并根据插件的功能验证实际行为。
-
-- **界面组件**应在目标页面和相应的会话状态下显示。若输入框旁的组件仅在部分会话中显示，应分别检查空白会话和已有内容的会话所使用的插槽。在 `0.4.0-rc.1` 中，选择工作区后的空白会话使用 `conversation.hero.options`，已有内容的会话使用 `conversation.composer.dock`。其他版本的插槽及显示条件以对应版本的源码为准。
-- **命令、工具或服务**应通过实际入口触发，核对返回结果、状态变化和异常提示。若功能依赖外部服务，应区分插件自身的错误与服务配置或连接问题。
-
-### 验证插件重载
-
-通过目录链接安装的插件无需重复安装。修改源码后，按项目要求重新构建。在预览环境的「插件」页面停用插件，检查相关组件是否消失或服务是否停止。重新启用后，确认修改已生效且仅加载一个实例。
-
-若修改未生效，应核对实际加载的文件和浏览器控制台中的错误信息。修改包清单、依赖或入口文件后，应重新启动预览。
+在 Desktop `0.4.0-rc.1` 的「插件」页面，已验证可通过不同路径的新版 `.tgz` 直接更新，无需先卸载或重启。若返回 `already-installed`，先核对是否重复提交了同一来源。完成后核对运行版本、原有设置和实际功能。不要直接改写目标 profile 的配置或覆盖 `node_modules` 中的文件。
 
 ## 手动预览
 
-### 准备临时环境
+在独立终端中使用 CLI 和插件的绝对路径。手动运行会继承终端环境，先排除日常凭据和服务配置，再进入空的临时目录，避免加载项目的 `.env`。
 
-在独立的终端会话或子进程中，将 CLI 文件、插件目录及可选补丁的路径转换为绝对路径。创建并进入独立的空目录，避免加载项目中的 `.env` 文件。环境变量的变更应仅对当前临时进程及其子进程生效。请勿复用日常使用的 DSH 数据目录或修改系统级环境变量。手动预览会继承当前终端的环境变量，启动前应检查服务配置及凭据是否适用于本次测试。
-
-使用 PowerShell 时，将 `$cli` 和 `$plugin` 分别设为 CLI 文件和插件目录的绝对路径。
+PowerShell 中先设置 `$cli` 和 `$plugin`，再执行以下命令。
 
 ```powershell
+$ErrorActionPreference = 'Stop'
 $lab = Join-Path ([IO.Path]::GetTempPath()) ('dsh-preview-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $lab | Out-Null
 Set-Location -LiteralPath $lab
@@ -57,7 +56,7 @@ $env:DSH_AGENTS_HOME = Join-Path $lab 'agents'
 $env:DSH_TELEMETRY_DISABLED = '1'
 ```
 
-使用 Bash 或其他兼容 POSIX 的 shell 时，按相同要求设置 `cli` 和 `plugin`。执行后续命令时，将 `& $cli` 替换为 `"$cli"`，将 `$plugin` 替换为 `"$plugin"`。
+Bash 中先设置 `cli` 和 `plugin`，后续将 `& $cli` 和 `$plugin` 分别替换为 `"$cli"` 和 `"$plugin"`。
 
 ```sh
 lab=$(mktemp -d) && cd "$lab" || exit 1
@@ -65,9 +64,7 @@ mkdir workspace Documents
 export DSH_HOME="$PWD/home" DSH_AGENTS_HOME="$PWD/agents" DSH_TELEMETRY_DISABLED=1
 ```
 
-### 配置预览环境
-
-将以下内容保存为临时目录下的 `local.yml`，并将 `<临时目录>/Documents` 替换为前述 `Documents` 目录的绝对路径。Windows 路径可使用正斜杠。
+在临时目录中创建 `local.yml`，将占位路径换为本次 `Documents` 目录的绝对路径。
 
 ```yaml
 - id: session-log-deepseek
@@ -80,9 +77,7 @@ export DSH_HOME="$PWD/home" DSH_AGENTS_HOME="$PWD/agents" DSH_TELEMETRY_DISABLED
   config: { documentsDirectory: '<临时目录>/Documents' }
 ```
 
-### 启动与清理
-
-以下命令依次初始化 Web 配置、安装本地组合包、检查生效配置并启动 Web 服务。若任一命令失败，应先排查原因。浏览器自动化测试如需使用网页内的目录选择器，应在 `--patch ./local.yml` 之前指定对应版本的目录选择器补丁。所有 `--patch` 参数均应位于应用参数之前。
+逐条执行，失败时停止。仅在本机查看配置输出，确认生效值后再启动服务。额外的 `--patch` 放在 `--patch ./local.yml` 之前，所有补丁参数均放在应用参数之前。
 
 ```powershell
 & $cli web --dump-default-config
@@ -91,13 +86,4 @@ export DSH_HOME="$PWD/home" DSH_AGENTS_HOME="$PWD/agents" DSH_TELEMETRY_DISABLED
 & $cli web --patch ./local.yml --no-open --host 127.0.0.1 --port 0
 ```
 
-仅在临时环境中查看配置输出。启动 Web 服务前，确认目标配置层和配置行均已加载、参数有效，且未被优先级更高的配置覆盖。
-
-停止 Web 服务后，在同一临时环境中执行 `& $cli plugin --profile web remove <包名>`，并复查配置树。若 `node_modules` 中仍存在指向插件源码的目录链接，核实链接目标后仅删除链接本身。切换至临时目录之外，再删除本次创建的临时目录并关闭终端。清理时不得沿链接递归删除源码或移除日常使用的 DSH 数据。
-
-## 在指定的 profile 中安装插件
-
-若用户明确要求在日常环境中安装插件，应先退出临时环境，再选择目标 profile。Web 和 Desktop 分别管理各自的插件。通过目录链接安装的插件依赖原始源码路径。移动或删除源码目录前，应先卸载插件。
-
-- **Web** 可通过 `dsh plugin --profile web add "<插件绝对路径>"` 安装插件，通过 `dsh plugin --profile web remove <包名>` 卸载插件。
-- **Desktop** 支持在应用内添加本地插件目录。若需通过 CLI 管理 `desktop`，应先启动 Desktop 完成 profile 初始化，随后完全退出应用。使用 **Desktop 内置的 CLI** 执行上述命令时，将 `--profile web` 替换为 `--profile desktop`。操作完成后重新启动应用。npm 版 CLI 无法管理该保留 profile。
+结束时只停止本次启动的服务。若临时 `node_modules` 中有指向源码的目录链接，核实目标后仅移除链接本身。切换到临时目录之外，删除本次创建的目录，再关闭临时终端。
