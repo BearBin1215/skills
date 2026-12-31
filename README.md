@@ -1,4 +1,4 @@
-存放个人使用的 AI 技能。
+存放个人创建的 AI 智能体技能。
 
 ```bash
 npx skills add BearBin1215/skills
